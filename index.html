@@ -83,6 +83,28 @@
           <div class="card-header widget-header bg-warning">Joke of the Day</div>
           <div class="card-body" id="joke-widget">Loading...</div>
         </div>
+
+        
+        <div class="card widget-card shadow-sm mt-4">
+          <div class="card-header widget-header bg-danger text-white">My ToDo List</div>
+          <div class="card-body">
+        
+            
+            <div id="todo-list" class="mb-3">Loading...</div>
+        
+            
+            <div class="input-group mb-2">
+              <input type="text" class="form-control modern-input" id="todo-input" placeholder="New task..." />
+            </div>
+            <div class="input-group">
+              <select class="form-select" id="category-select">
+                <option value="">Choose a category</option>
+              </select>
+              <button class="btn btn-danger" id="add-todo-btn">Add</button>
+            </div>
+        
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -129,7 +151,18 @@
               placeholder="Enter your Ollama API key"
             />
           </div>
+
+          <div class="mb-3">
+            <label for="settings-todo-url" class="form-label">Todo API URL</label>
+            <input type="text" class="form-control modern-input" id="settings-todo-url" placeholder="http://localhost:8081" />
         </div>
+
+        <div class="mb-3">
+          <label for="settings-todo-key" class="form-label">ToDo API Key</label>
+          <input type="password" class="form-control modern-input" id="settings-todo-key" placeholder="Your API key UUID" />
+        </div>
+
+      </div>
 
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
@@ -147,5 +180,31 @@
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="scripts.js"></script>
+
+
+  <template id="todo-template">
+    <div class="d-flex justify-content-between align-items-center mb-2 p-2 border rounded">
+  
+      <div>
+        <span class="todo-title"></span>
+  
+        <span class="badge bg-secondary ms-2 todo-category">
+        </span>
+      </div>
+  
+      <div class="d-flex gap-2">
+  
+        <button class="btn btn-sm todo-done-btn">
+          ✓
+        </button>
+  
+        <button class="btn btn-sm btn-danger todo-delete-btn">
+          ✕
+        </button>
+  
+      </div>
+  
+    </div>
+  </template>
 </body>
 </html>

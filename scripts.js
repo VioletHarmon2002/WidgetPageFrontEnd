@@ -204,34 +204,46 @@ function setupLLMWidget() {
 function loadSettingsIntoModal() {
   const weatherKeyInput = document.getElementById("settings-weather-key");
   const ollamaKeyInput = document.getElementById("settings-ollama-key");
+  const todoUrlInput = document.getElementById("settings-todo-url");
+  const todoKeyInput = document.getElementById("settings-todo-key");
   const errorBox = document.getElementById("settings-error");
 
   const savedWeatherKey = localStorage.getItem("weather_api_key") || "";
   const savedOllamaKey = localStorage.getItem("ollama_api_key") || "";
+  const savedTodoUrl = localStorage.getItem("todo_api_url") || "";
+  const savedTodoKey = localStorage.getItem("todo_api_key") || "";
 
   if (weatherKeyInput) weatherKeyInput.value = savedWeatherKey;
   if (ollamaKeyInput) ollamaKeyInput.value = savedOllamaKey;
+  if (todoUrlInput) todoUrlInput.value = savedTodoUrl;
+  if (todoKeyInput) todoKeyInput.value = savedTodoKey;
   if (errorBox) errorBox.classList.add("d-none");
 }
 
 function saveSettings() {
   const weatherKeyInput = document.getElementById("settings-weather-key");
   const ollamaKeyInput = document.getElementById("settings-ollama-key");
+  const todoUrlInput = document.getElementById("settings-todo-url");
+  const todoKeyInput = document.getElementById("settings-todo-key");
   const errorBox = document.getElementById("settings-error");
 
-  if (!weatherKeyInput || !ollamaKeyInput || !errorBox) return;
+  if (!weatherKeyInput || !ollamaKeyInput || !todoKeyInput || !todoUrlInput || !errorBox) return;
 
   const weatherKey = weatherKeyInput.value.trim();
   const ollamaKey = ollamaKeyInput.value.trim();
+  const todoUrl = todoUrlInput.value.trim();
+  const todoKey = todoKeyInput.value.trim();
 
-  if (!weatherKey || !ollamaKey) {
-    errorBox.textContent = "Both API keys are required.";
+  if (!todoUrl || !todoKey) {
+    errorBox.textContent = "Todo API URL and Todo API key are required.";
     errorBox.classList.remove("d-none");
     return;
   }
 
   localStorage.setItem("weather_api_key", weatherKey);
   localStorage.setItem("ollama_api_key", ollamaKey);
+  localStorage.setItem("todo_api_url", todoUrl);
+  localStorage.setItem("todo_api_key", todoKey);
 
   errorBox.classList.add("d-none");
 
@@ -242,6 +254,7 @@ function saveSettings() {
   }
 
   loadWeatherWidget();
+
 }
 
 function setupSettingsModal() {
@@ -257,12 +270,234 @@ function setupSettingsModal() {
   }
 }
 
+
+
+// TODO WIDGET
+async function loadTodoWidget() {
+  // Get the API URL and key from localStorage (saved in settings)
+  const apiUrl = localStorage.getItem("todo_api_url");
+  const apiKey = localStorage.getItem("todo_api_key");
+
+  // If no key or URL, show error and stop
+  if (!apiKey || !apiUrl) {
+    showError("todo-list", "Missing ToDo API key or URL. Open settings ");
+    return;
+  }
+
+  // Show loading text while we fetch
+  showLoading("todo-list");
+
+  try {
+    // Fetch all todos for this user
+    const response = await fetch(apiUrl + "/todos", {
+      headers: {
+        "X-API-Key": apiKey
+      }
+    });
+
+    // If something went wrong, throw an error
+    if (!response.ok) {
+      throw new Error("Could not fetch todos.");
+    }
+
+    // Convert response to JSON
+    const todos = await response.json();
+
+    // Find the todo-list div in HTML
+    const list = document.getElementById("todo-list");
+
+    // If no todos yet, show a message
+    if (todos.length === 0) {
+      list.innerHTML = `<p class="small-text mb-0">No tasks yet. Add one below!</p>`;
+      return;
+    }
+
+    // Loop through todos and build HTML for each one
+    list.innerHTML = "";
+
+todos.forEach(todo => {
+
+  const template = document.getElementById("todo-template");
+
+  const clone = template.content.cloneNode(true);
+
+  // title
+  const title = clone.querySelector(".todo-title");
+  title.textContent = todo.title;
+
+  // if task is done
+  if (todo.done) {
+    title.classList.add(
+      "text-decoration-line-through",
+      "text-muted"
+    );
+  }
+
+  // category
+  const category = clone.querySelector(".todo-category");
+  category.textContent = todo.category_name || "";
+
+  // done button
+  const doneBtn = clone.querySelector(".todo-done-btn");
+
+  doneBtn.classList.add(
+    todo.done ? "btn-outline-secondary" : "btn-success"
+  );
+
+  doneBtn.addEventListener("click", () => {
+    toggleDone(todo.id, !todo.done, todo.title);
+  });
+
+  // delete button
+  const deleteBtn = clone.querySelector(".todo-delete-btn");
+
+  deleteBtn.addEventListener("click", () => {
+    deleteTodo(todo.id);
+  });
+
+  // add todo card to page
+  list.appendChild(clone);
+
+});
+
+  } catch (error) {
+    showError("todo-list", "Could not load todos.");
+    console.error("Todo widget error:", error);
+  }
+}
+
+async function loadCategories() {
+  const apiUrl = localStorage.getItem("todo_api_url");
+  const apiKey = localStorage.getItem("todo_api_key");
+
+  // If no settings yet, just stop
+  if (!apiKey || !apiUrl) return;
+
+  try {
+    const response = await fetch(apiUrl + "/categories", {
+      headers: { "X-API-Key": apiKey }
+    });
+
+    const categories = await response.json();
+
+    
+    const select = document.getElementById("category-select");
+    if (!select) return;
+
+    // Fill dropdown with categories from the database
+    select.innerHTML = `<option value="">Choose a category</option>` +
+      categories.map(c => `
+        <option value="${c.id}">${c.category_name}</option>
+      `).join("");
+
+  } catch (error) {
+    console.error("Category load error:", error);
+  }
+}
+
+async function addTodo() {
+  const apiUrl = localStorage.getItem("todo_api_url");
+  const apiKey = localStorage.getItem("todo_api_key");
+
+  // Get values from the input fields
+  const title = document.getElementById("todo-input").value.trim();
+  const categoryId = document.getElementById("category-select").value;
+
+  //  user filled in both fields, if not return
+  if (!title || !categoryId) {
+    alert("Please enter a task and choose a category.");
+    return;
+  }
+
+  try {
+    // Send POST request to create new todo
+    await fetch(apiUrl + "/todos", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-API-Key": apiKey
+      },
+      body: JSON.stringify({
+        title: title,
+        category_id: parseInt(categoryId)
+      })
+    });
+
+    // Clear the input field
+    document.getElementById("todo-input").value = "";
+
+    // Reload the list to show new todo
+    loadTodoWidget();
+
+  } catch (error) {
+    console.error("Add todo error:", error);
+  }
+}
+
+async function toggleDone(id, isDone, title) {
+  const apiUrl = localStorage.getItem("todo_api_url");
+  const apiKey = localStorage.getItem("todo_api_key");
+
+  try {
+    await fetch(apiUrl + "/todos/" + id, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        "X-API-Key": apiKey
+      },
+      body: JSON.stringify({
+        title: title,  // send the existing title so it doesn't become null
+        done: isDone ? new Date().toISOString() : null
+      })
+    });
+
+    loadTodoWidget();
+
+  } catch (error) {
+    console.error("Toggle done error:", error);
+  }
+}
+
+async function deleteTodo(id) {
+  // Ask user to confirm before deleting
+  if (!confirm("Are you sure you want to delete this task?")) return;
+
+  const apiUrl = localStorage.getItem("todo_api_url");
+  const apiKey = localStorage.getItem("todo_api_key");
+
+  try {
+    // Send DELETE request
+    await fetch(apiUrl + "/todos/" + id, {
+      method: "DELETE",
+      headers: { "X-API-Key": apiKey }
+    });
+
+    // Reload the list
+    loadTodoWidget();
+
+  } catch (error) {
+    console.error("Delete todo error:", error);
+  }
+}
+
+function setupTodoWidget() {
+  // Add click listener to the Add button
+  const addBtn = document.getElementById("add-todo-btn");
+  if (addBtn) {
+    addBtn.addEventListener("click", addTodo);
+  }
+}
+
+
 //LETS GET THE PARTY STARTED
 document.addEventListener("DOMContentLoaded", () => {
   loadIPWidget();
+  loadTodoWidget();
   loadWeatherWidget();
   loadAdviceWidget();
   loadJokeWidget();
   setupLLMWidget();
   setupSettingsModal();
+  loadCategories();
+  setupTodoWidget();
 });
