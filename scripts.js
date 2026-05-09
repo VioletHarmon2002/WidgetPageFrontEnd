@@ -254,6 +254,8 @@ function saveSettings() {
   }
 
   loadWeatherWidget();
+
+  // Reload weather and TODO widgets
   loadTodoWidget();
   loadCategories();
 
