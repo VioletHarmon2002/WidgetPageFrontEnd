@@ -254,6 +254,8 @@ function saveSettings() {
   }
 
   loadWeatherWidget();
+  loadTodoWidget();
+  loadCategories();
 
 }
 
